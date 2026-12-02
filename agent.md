@@ -41,7 +41,7 @@ Tệp `agent.md` giúp mọi AI Agent ở các phiên chat mới và tác giả 
 
 ## 4. Quy trình BẮT BUỘC Cập nhật Tài liệu Sau Mỗi Lần Sửa Code (Post-Edit Sync Protocol)
 
-> **QUY TẮC BẮT BUỘC:** Sau khi hoàn tất chỉnh sửa bất kỳ tệp nào trong `d:\Project\DiemDanhQR`, bạn **PHẢI** cập nhật [`CODEBASE.md`](./CODEBASE.md) ngay trong cùng phiên làm việc!
+> **QUY TẮC BẮT BUỘC:** Sau khi hoàn tất chỉnh sửa bất kỳ tệp nào trong `d:\Project\4-hoc-tap\DiemDanhQR`, bạn **PHẢI** cập nhật [`CODEBASE.md`](./CODEBASE.md) ngay trong cùng phiên làm việc!
 
 | Loại thay đổi trong code | Các mục cần cập nhật trong `CODEBASE.md` | Cập nhật thêm tại `agent.md` / `README.md`? |
 | :--- | :--- | :--- |
@@ -59,11 +59,11 @@ Cuối cùng, luôn ghi thêm 1 dòng vào **Mục 9 (Nhật ký Cập nhật T�
 
 ### Kiểm tra cú pháp JavaScript & JSON
 ```powershell
-node --check "d:\Project\DiemDanhQR\app.js"
-node --check "d:\Project\DiemDanhQR\sw.js"
-node --check "d:\Project\DiemDanhQR\server.js"
-node --check "d:\Project\DiemDanhQR\google-apps-script.js"
-python -c "import json; json.load(open(r'd:\Project\DiemDanhQR\manifest.json', encoding='utf-8')); print('manifest OK')"
+node --check "d:\Project\4-hoc-tap\DiemDanhQR\app.js"
+node --check "d:\Project\4-hoc-tap\DiemDanhQR\sw.js"
+node --check "d:\Project\4-hoc-tap\DiemDanhQR\server.js"
+node --check "d:\Project\4-hoc-tap\DiemDanhQR\google-apps-script.js"
+python -c "import json; json.load(open(r'd:\Project\4-hoc-tap\DiemDanhQR\manifest.json', encoding='utf-8')); print('manifest OK')"
 ```
 
 ### Checklist trước khi báo cáo hoàn thành

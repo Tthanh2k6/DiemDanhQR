@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qr-attendance-cache-v2';
+const CACHE_NAME = 'qr-attendance-cache-v3';
 
 // Các tài nguyên cần tải trước và lưu trữ tạm thời
 const ASSETS_TO_CACHE = [
@@ -7,8 +7,9 @@ const ASSETS_TO_CACHE = [
   'style.css',
   'app.js',
   'manifest.json',
-  'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js',
-  'https://cdn-icons-png.flaticon.com/512/3022/3022250.png'
+  'favicon.svg',
+  'og-preview.svg',
+  'https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js'
 ];
 
 // 1. Sự kiện INSTALL: Tải tất cả tài nguyên vào bộ nhớ Cache
@@ -46,7 +47,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.url.includes('script.google.com') || event.request.url.includes('googleusercontent.com')) {
     return; // Hãy để trình duyệt tự do kết nối mạng cho API
   }
-  
+
   event.respondWith(
     caches.match(event.request)
       .then((cachedResponse) => {

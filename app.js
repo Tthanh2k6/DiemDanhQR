@@ -69,6 +69,7 @@ const DOM = {
   resultId: document.getElementById('resultId'),
   resultDate: document.getElementById('resultDate'),
   resultTime: document.getElementById('resultTime'),
+  resultStatusText: document.getElementById('resultStatusText'),
   resultHint: document.getElementById('resultHint'),
   btnConfirmResult: document.getElementById('btnConfirmResult'),
   btnSkipResult: document.getElementById('btnSkipResult'),
@@ -357,7 +358,7 @@ function resolveTheme(theme) {
 function applyTheme(theme) {
   const resolved = resolveTheme(theme);
   DOM.html.setAttribute('data-theme', resolved);
-  DOM.themeColorMeta.setAttribute('content', resolved === 'dark' ? '#0E1012' : '#F3F4F1');
+  DOM.themeColorMeta.setAttribute('content', resolved === 'dark' ? '#121110' : '#FBF9F5');
   DOM.btnThemeToggle.innerHTML = icon(resolved === 'dark' ? 'sun' : 'moon');
   DOM.themeSegment.querySelectorAll('[data-theme-opt]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.themeOpt === theme);
@@ -764,10 +765,15 @@ async function performAttendance(qrId) {
 
         if (resultMessage.startsWith("SUCCESS:")) {
           const fullName = resultMessage.replace("SUCCESS:", "").trim();
+          const isDuplicate = isDuplicateToday(qrId);
           playAudioAlert(true);
-          speakVietnamese("Xin chào " + fullName);
-          addHistoryItem(qrId, fullName, true, "Có mặt");
-          showScanToast(fullName, `${qrId} · Đã ghi vào Google Sheets`, true);
+          speakVietnamese((isDuplicate ? "Đã điểm danh, " : "Xin chào ") + fullName);
+          addHistoryItem(qrId, fullName, true, isDuplicate ? "Quét lại" : "Có mặt", isDuplicate);
+          showScanToast(
+            fullName,
+            isDuplicate ? `${qrId} · Đã điểm danh trước đó` : `${qrId} · Đã ghi vào Google Sheets`,
+            isDuplicate ? 'warn' : true
+          );
         } else {
           const err = describeError(resultMessage.replace("ERROR:", "").trim());
           playAudioAlert(false);
@@ -823,22 +829,27 @@ async function performAttendance(qrId) {
 
 // Xử lý khi Quét và Điểm danh THÀNH CÔNG (chỉ dùng ở single scan mode)
 function handleScanSuccess(id, fullName) {
+  const isDuplicate = isDuplicateToday(id);
   playAudioAlert(true);
-  speakVietnamese("Xin chào " + fullName);
+  speakVietnamese((isDuplicate ? "Đã điểm danh, " : "Xin chào ") + fullName);
 
   const now = new Date();
   const dateParts = DOM.attendanceDateInput.value.split('-');
 
-  DOM.resultPopup.className = "result-popup active success";
-  DOM.resultIcon.innerHTML = `<span>${icon('check')}</span>`;
-  DOM.resultTitle.innerText = "Điểm danh thành công";
+  DOM.resultPopup.className = "result-popup active " + (isDuplicate ? "duplicate" : "success");
+  DOM.resultIcon.innerHTML = `<span>${icon(isDuplicate ? 'alert' : 'check')}</span>`;
+  DOM.resultTitle.innerText = isDuplicate ? "Đã điểm danh trước đó" : "Điểm danh thành công";
   DOM.resultName.innerText = fullName;
   DOM.resultId.innerText = id;
   DOM.resultDate.innerText = dateParts.length === 3 ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}` : '';
   DOM.resultTime.innerText = formatTime(now);
+  if (DOM.resultStatusText) {
+    DOM.resultStatusText.className = isDuplicate ? 'warn' : 'ok';
+    DOM.resultStatusText.innerText = isDuplicate ? 'Đã ghi trước đó' : 'Đã ghi vào Sheets';
+  }
   DOM.resultHint.innerHTML = '';
 
-  addHistoryItem(id, fullName, true, "Có mặt");
+  addHistoryItem(id, fullName, true, isDuplicate ? "Quét lại" : "Có mặt", isDuplicate);
 
   DOM.btnConfirmResult.innerText = "Xác nhận & quét tiếp";
 }
@@ -895,8 +906,11 @@ function closeResultPopup() {
 }
 
 // Toast nhanh trong vùng camera (chế độ liên tục)
-function showScanToast(text, subText, isSuccess) {
-  DOM.scanToast.className = 'scan-toast ' + (isSuccess ? 'success-toast' : 'error-toast');
+function showScanToast(text, subText, status) {
+  const isWarn = status === 'warn';
+  const isSuccess = status === true;
+  const toastType = isWarn ? 'warn-toast' : (isSuccess ? 'success-toast' : 'error-toast');
+  DOM.scanToast.className = 'scan-toast ' + toastType;
   DOM.scanToastIcon.innerHTML = icon(isSuccess ? 'check' : 'alert');
   DOM.scanToastName.textContent = text;
   DOM.scanToastId.textContent = subText;
@@ -904,10 +918,10 @@ function showScanToast(text, subText, isSuccess) {
   DOM.scanToast.classList.add('show');
 
   clearTimeout(state.toastTimeout);
-  if (isSuccess) {
+  if (isSuccess || isWarn) {
     state.toastTimeout = setTimeout(() => {
       DOM.scanToast.classList.remove('show');
-    }, 2000);
+    }, isWarn ? 2400 : 2000);
   }
   // Lỗi: toast giữ nguyên đến khi quét thành công lần tiếp
 }
@@ -939,7 +953,12 @@ function getInitials(name) {
   return words.slice(-2).map(w => w[0]).join('').toUpperCase();
 }
 
-function addHistoryItem(id, name, success, note) {
+function isDuplicateToday(id) {
+  const today = formatShortDate(new Date());
+  return state.scanHistory.some(item => item.success && item.id === id && item.date === today);
+}
+
+function addHistoryItem(id, name, success, note, duplicate = false) {
   const now = new Date();
 
   const newItem = {
@@ -948,10 +967,11 @@ function addHistoryItem(id, name, success, note) {
     date: formatShortDate(now),
     time: formatTime(now),
     success: success,
+    duplicate: Boolean(duplicate),
     note: note
   };
 
-  if (success) {
+  if (success && !duplicate) {
     state.sessionPresent++;
     updateSessionCount();
   }
@@ -984,14 +1004,16 @@ function renderHistory() {
   DOM.logList.innerHTML = state.scanHistory.map(item => {
     const time = (item.time || '').slice(0, 5);
     const when = item.date && item.date !== today ? `${item.date} ${time}` : time;
+    const itemClass = !item.success ? ' fail' : (item.duplicate ? ' dup' : '');
+    const badgeText = !item.success ? 'Lỗi' : (item.duplicate ? 'Quét lại' : 'Có mặt');
     return `
-      <div class="log-item${item.success ? '' : ' fail'}">
+      <div class="log-item${itemClass}">
         <div class="avatar">${item.success ? escapeHtml(getInitials(item.name)) : '!'}</div>
         <div class="log-info">
           <div class="log-name">${escapeHtml(item.name)}</div>
           <div class="log-details">${escapeHtml(item.id)} · ${when}</div>
         </div>
-        <span class="badge">${item.success ? 'Có mặt' : 'Lỗi'}</span>
+        <span class="badge">${badgeText}</span>
       </div>
     `;
   }).join('');

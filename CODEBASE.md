@@ -1,6 +1,6 @@
 # Tài liệu Mã nguồn Chi tiết — QR Attendance PWA (`DiemDanhQR`)
 
-> **Đường dẫn dự án:** `d:\Project\DiemDanhQR`
+> **Đường dẫn dự án:** `d:\Project\4-hoc-tap\DiemDanhQR`
 > **Kho lưu trữ Git:** `https://github.com/Tthanh2k6/DiemDanhQR.git`
 > **Loại ứng dụng:** Progressive Web App (Vanilla HTML/CSS/JS) + Serverless Backend trên Google Apps Script & Google Sheets
 
@@ -17,13 +17,13 @@ Thay vì phải thuê VPS hay vận hành cơ sở dữ liệu riêng, hệ th�
 
 | Tầng | Công nghệ / API | Vai trò cụ thể |
 | :--- | :--- | :--- |
-| **Frontend UI** | HTML5 + CSS3 Custom Properties ([`index.html`](file:///d:/Project/DiemDanhQR/index.html), [`style.css`](file:///d:/Project/DiemDanhQR/style.css)) | Giao diện chuẩn Mobile-first (`max-width: 430px`), bộ SVG sprite nội tuyến 16 icon, Light/Dark/System theme |
-| **Logic & State** | Vanilla JavaScript ES2020 ([`app.js`](file:///d:/Project/DiemDanhQR/app.js)) | Quản lý camera, 2 chế độ quét (hàng đợi liên tục & xác nhận từng người), lưu cấu hình/lịch sử vào `localStorage` |
+| **Frontend UI** | HTML5 + CSS3 Custom Properties ([`index.html`](file:///d:/Project/4-hoc-tap/DiemDanhQR/index.html), [`style.css`](file:///d:/Project/4-hoc-tap/DiemDanhQR/style.css)) | Giao diện chuẩn Mobile-first (`max-width: 430px`), bộ SVG sprite nội tuyến 16 icon, Light/Dark/System theme |
+| **Logic & State** | Vanilla JavaScript ES2020 ([`app.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/app.js)) | Quản lý camera, 2 chế độ quét (hàng đợi liên tục & xác nhận từng người), lưu cấu hình/lịch sử vào `localStorage` |
 | **Quét mã QR** | `html5-qrcode` v2.3.8 (CDN `cdnjs`) | Điều khiển luồng video camera, liệt kê ống kính (ưu tiên góc rộng `0.6x`), giải mã QR ở `10 FPS` |
 | **Âm thanh & Giọng đọc** | Web Audio API + Web Speech API | Tổng hợp tiếng bíp thành công / buzz báo lỗi không cần file `.mp3`; đọc tên tiếng Việt (`vi-VN`) |
-| **PWA & Offline Shell** | Web App Manifest + Service Worker ([`manifest.json`](file:///d:/Project/DiemDanhQR/manifest.json), [`sw.js`](file:///d:/Project/DiemDanhQR/sw.js)) | Cài đặt ra màn hình chính (`standalone`), chiến lược Cache-first (`qr-attendance-cache-v2`) cho tài nguyên tĩnh |
-| **Backend Serverless** | Google Apps Script ([`google-apps-script.js`](file:///d:/Project/DiemDanhQR/google-apps-script.js)) | Hàm `doGet(e)` & `processScan()` tìm mã thành viên và tự tạo cột ngày điểm danh trên sheet `Data` |
-| **Local Dev Server** | Node.js `http` thuần ([`server.js`](file:///d:/Project/DiemDanhQR/server.js), [`Chay_App.bat`](file:///d:/Project/DiemDanhQR/Chay_App.bat)) | Chạy thử cục bộ tại `http://localhost:8080` không cần `npm install` |
+| **PWA & Offline Shell** | Web App Manifest + Service Worker ([`manifest.json`](file:///d:/Project/4-hoc-tap/DiemDanhQR/manifest.json), [`sw.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/sw.js)) | Cài đặt ra màn hình chính (`standalone`), chiến lược Cache-first (`qr-attendance-cache-v2`) cho tài nguyên tĩnh |
+| **Backend Serverless** | Google Apps Script ([`google-apps-script.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/google-apps-script.js)) | Hàm `doGet(e)` & `processScan()` tìm mã thành viên và tự tạo cột ngày điểm danh trên sheet `Data` |
+| **Local Dev Server** | Node.js `http` thuần ([`server.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/server.js), [`Chay_App.bat`](file:///d:/Project/4-hoc-tap/DiemDanhQR/Chay_App.bat)) | Chạy thử cục bộ tại `http://localhost:8080` không cần `npm install` |
 
 ### 1.3. Lịch sử Commit Git Gần nhất
 - `30d2af1` — `Redesign UI to match design/QR-Attendance-UI.svg`
@@ -92,22 +92,22 @@ DiemDanhQR/
 
 | Tệp nguồn | Số dòng | Vai trò & Thành phần chính |
 | :--- | :---: | :--- |
-| [`index.html`](file:///d:/Project/DiemDanhQR/index.html) | 257 | Định nghĩa 16 `<symbol>` SVG, script chống nháy theme sớm trong `<head>`, bố cục `.app` và `#settingsModal` |
-| [`style.css`](file:///d:/Project/DiemDanhQR/style.css) | 1.023 | Bộ token màu `:root` & `[data-theme="dark"]`, trạng thái `body.scanning`, `@keyframes` (`scan-move`, `scaleUp`, `shake`) |
-| [`app.js`](file:///d:/Project/DiemDanhQR/app.js) | 998 | Đối tượng `state`, bản đồ `DOM`, `playAudioAlert()`, `speakVietnamese()`, quản lý `Html5Qrcode`, `performAttendance()` |
-| [`google-apps-script.js`](file:///d:/Project/DiemDanhQR/google-apps-script.js) | 122 | Hàm `doGet(e)` xử lý CORS JSON & `TEST_CONN`, hàm `processScan(scannedId, selectedDate)` thao tác trên Google Sheet `Data` |
-| [`sw.js`](file:///d:/Project/DiemDanhQR/sw.js) | 61 | Vòng đời `install` / `activate` / `fetch` của Service Worker, ngoại trừ domain `script.google.com` |
-| [`server.js`](file:///d:/Project/DiemDanhQR/server.js) | 54 | HTTP server cổng `8080`, hỗ trợ 7 MIME types, tắt cache trình duyệt (`no-store`) khi phát triển cục bộ |
-| [`manifest.json`](file:///d:/Project/DiemDanhQR/manifest.json) | 24 | Metadata PWA (`QR Attendance Pro`, `display: standalone`, `orientation: portrait`) |
-| [`Chay_App.bat`](file:///d:/Project/DiemDanhQR/Chay_App.bat) | 14 | Launcher tiện lợi cho người dùng Windows không quen dòng lệnh |
-| [`README.md`](file:///d:/Project/DiemDanhQR/README.md) | 91 | Tài liệu tổng quan & quy chuẩn cột của Sheet `Data` |
-| [`Huong_dan_Hosting.md`](file:///d:/Project/DiemDanhQR/Huong_dan_Hosting.md) | 59 | Cẩm nang đưa frontend lên Netlify Drop / GitHub Pages để có HTTPS mở camera trên điện thoại |
+| [`index.html`](file:///d:/Project/4-hoc-tap/DiemDanhQR/index.html) | 257 | Định nghĩa 16 `<symbol>` SVG, script chống nháy theme sớm trong `<head>`, bố cục `.app` và `#settingsModal` |
+| [`style.css`](file:///d:/Project/4-hoc-tap/DiemDanhQR/style.css) | 1.023 | Bộ token màu `:root` & `[data-theme="dark"]`, trạng thái `body.scanning`, `@keyframes` (`scan-move`, `scaleUp`, `shake`) |
+| [`app.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/app.js) | 998 | Đối tượng `state`, bản đồ `DOM`, `playAudioAlert()`, `speakVietnamese()`, quản lý `Html5Qrcode`, `performAttendance()` |
+| [`google-apps-script.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/google-apps-script.js) | 122 | Hàm `doGet(e)` xử lý CORS JSON & `TEST_CONN`, hàm `processScan(scannedId, selectedDate)` thao tác trên Google Sheet `Data` |
+| [`sw.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/sw.js) | 61 | Vòng đời `install` / `activate` / `fetch` của Service Worker, ngoại trừ domain `script.google.com` |
+| [`server.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/server.js) | 54 | HTTP server cổng `8080`, hỗ trợ 7 MIME types, tắt cache trình duyệt (`no-store`) khi phát triển cục bộ |
+| [`manifest.json`](file:///d:/Project/4-hoc-tap/DiemDanhQR/manifest.json) | 24 | Metadata PWA (`QR Attendance Pro`, `display: standalone`, `orientation: portrait`) |
+| [`Chay_App.bat`](file:///d:/Project/4-hoc-tap/DiemDanhQR/Chay_App.bat) | 14 | Launcher tiện lợi cho người dùng Windows không quen dòng lệnh |
+| [`README.md`](file:///d:/Project/4-hoc-tap/DiemDanhQR/README.md) | 91 | Tài liệu tổng quan & quy chuẩn cột của Sheet `Data` |
+| [`Huong_dan_Hosting.md`](file:///d:/Project/4-hoc-tap/DiemDanhQR/Huong_dan_Hosting.md) | 59 | Cẩm nang đưa frontend lên Netlify Drop / GitHub Pages để có HTTPS mở camera trên điện thoại |
 
 ---
 
 ## 4. Phân tích Chi tiết Từng Tệp Mã nguồn (Deep-Dive Source Reference)
 
-### 4.1. [`app.js`](file:///d:/Project/DiemDanhQR/app.js#L1-L998) — Logic Điều phối Frontend
+### 4.1. [`app.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/app.js#L1-L998) — Logic Điều phối Frontend
 
 #### A. Quản lý Trạng thái (`state`, dòng 7–27) & Khởi tạo (`initApp`, dòng 210–240)
 - Giữ toàn bộ trạng thái runtime trong một object phẳng `state`: cấu hình đọc từ `localStorage`, đối tượng `html5QrCode`, danh sách `cameras`, `recentScans` (`Map`), bộ đếm `pendingCount` và `sessionPresent` (số người có mặt tính riêng trong phiên mở trang hiện tại).
@@ -141,7 +141,7 @@ DiemDanhQR/
 
 ---
 
-### 4.2. [`google-apps-script.js`](file:///d:/Project/DiemDanhQR/google-apps-script.js#L1-L122) — Backend trên Google Sheets
+### 4.2. [`google-apps-script.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/google-apps-script.js#L1-L122) — Backend trên Google Sheets
 
 - **`doGet(e)` (dòng 19–52)**:
   - Nhánh 1: Nếu có `e.parameter.scannedId`:
@@ -157,7 +157,7 @@ DiemDanhQR/
 
 ---
 
-### 4.3. [`sw.js`](file:///d:/Project/DiemDanhQR/sw.js#L1-L61) & [`server.js`](file:///d:/Project/DiemDanhQR/server.js#L1-L54)
+### 4.3. [`sw.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/sw.js#L1-L61) & [`server.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/server.js#L1-L54)
 - **`sw.js`**: Pre-cache 7 URL trong `ASSETS_TO_CACHE` (bao gồm cả thư viện `html5-qrcode.min.js` trên `cdnjs` và icon Flaticon). Ở sự kiện `fetch`, nếu URL chứa `'script.google.com'` hoặc `'googleusercontent.com'` (domain redirect khi GAS trả JSON) thì `return` ngay để trình duyệt luôn gọi mạng trực tiếp, tuyệt đối không cache kết quả điểm danh!
 - **`server.js`**: Máy chủ tĩnh mỏng dùng cho môi trường dev trên máy tính (`http://localhost:8080` là secure context hợp lệ để Chrome trên PC cho phép bật webcam).
 
@@ -212,15 +212,15 @@ DiemDanhQR/
 
 ### 7.1. Chạy thử trên Máy tính (Localhost)
 ```powershell
-cd d:\Project\DiemDanhQR
+cd d:\Project\4-hoc-tap\DiemDanhQR
 node server.js
 # Mở trình duyệt tại: http://localhost:8080
 ```
-Hoặc nhấp đúp [`Chay_App.bat`](file:///d:/Project/DiemDanhQR/Chay_App.bat) trên Windows.
+Hoặc nhấp đúp [`Chay_App.bat`](file:///d:/Project/4-hoc-tap/DiemDanhQR/Chay_App.bat) trên Windows.
 
 ### 7.2. Triển khai Thực tế để Quét bằng Điện thoại (Bắt buộc HTTPS)
-- Trình duyệt di động (Chrome Android / Safari iOS) **chặn quyền Camera (`getUserMedia`) trên kết nối HTTP thường** (trừ `localhost`). Vì vậy để dùng trên điện thoại, chỉ cần tải 5 tệp tĩnh (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`) lên **Netlify Drop** hoặc **GitHub Pages** theo [`Huong_dan_Hosting.md`](file:///d:/Project/DiemDanhQR/Huong_dan_Hosting.md).
-- Về phía Google Sheets: mỗi khi sửa [`google-apps-script.js`](file:///d:/Project/DiemDanhQR/google-apps-script.js), phải vào **Apps Script → Triển khai → Quản lý các bản triển khai → Chỉnh sửa (biểu tượng bút chì) → Phiên bản mới (New version) → Triển khai** (nếu chỉ bấm nút Lưu ổ đĩa trong Apps Script thì URL `/exec` vẫn chạy code phiên bản cũ!).
+- Trình duyệt di động (Chrome Android / Safari iOS) **chặn quyền Camera (`getUserMedia`) trên kết nối HTTP thường** (trừ `localhost`). Vì vậy để dùng trên điện thoại, chỉ cần tải 5 tệp tĩnh (`index.html`, `style.css`, `app.js`, `manifest.json`, `sw.js`) lên **Netlify Drop** hoặc **GitHub Pages** theo [`Huong_dan_Hosting.md`](file:///d:/Project/4-hoc-tap/DiemDanhQR/Huong_dan_Hosting.md).
+- Về phía Google Sheets: mỗi khi sửa [`google-apps-script.js`](file:///d:/Project/4-hoc-tap/DiemDanhQR/google-apps-script.js), phải vào **Apps Script → Triển khai → Quản lý các bản triển khai → Chỉnh sửa (biểu tượng bút chì) → Phiên bản mới (New version) → Triển khai** (nếu chỉ bấm nút Lưu ổ đĩa trong Apps Script thì URL `/exec` vẫn chạy code phiên bản cũ!).
 
 ---
 
