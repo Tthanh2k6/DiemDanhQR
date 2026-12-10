@@ -1,15 +1,17 @@
-# Serverless QR Attendance Check-In PWA (`DiemDanhQR`)
+# DiemDanhQR
+
+A phone web app that scans member QR codes with the camera and marks attendance in a Google Sheet through a Google Apps Script web app.
 
 <div align="center">
   <a href="https://tthanh2k6.github.io/DiemDanhQR/">
-    <img src="https://raw.githubusercontent.com/Tthanh2k6/Portfolio/main/public/IMG/project-diemdanhqr.jpg" alt="Serverless QR Check-In PWA with Google Sheets & Apps Script" width="100%" />
+    <img src="https://raw.githubusercontent.com/Tthanh2k6/Portfolio/main/public/IMG/project-diemdanhqr.jpg" alt="DiemDanhQR QR check-in app with Google Sheets and Apps Script" width="100%" />
   </a>
 
   <br />
 
   <p align="center">
     <a href="https://tthanh2k6.github.io/DiemDanhQR/">
-      <img src="https://img.shields.io/badge/📱_Launch_Live_PWA-tthanh2k6.github.io/DiemDanhQR-10B981?style=for-the-badge&logo=pwa&logoColor=white" alt="Live PWA" />
+      <img src="https://img.shields.io/badge/Live_demo-tthanh2k6.github.io/DiemDanhQR-10B981?style=for-the-badge&logo=pwa&logoColor=white" alt="Live demo" />
     </a>
   </p>
 
@@ -17,23 +19,66 @@
     <img src="https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?style=flat-square&logo=javascript&logoColor=111827" alt="JavaScript" />
     <img src="https://img.shields.io/badge/PWA-Offline_Shell-5A0FC8?style=flat-square&logo=pwa&logoColor=white" alt="PWA" />
     <img src="https://img.shields.io/badge/Google_Apps_Script-Webhook_API-4285F4?style=flat-square&logo=google&logoColor=white" alt="Google Apps Script" />
-    <img src="https://img.shields.io/badge/Google_Sheets-Real--Time_DB-34A853?style=flat-square&logo=googlesheets&logoColor=white" alt="Google Sheets" />
+    <img src="https://img.shields.io/badge/Google_Sheets-Data-34A853?style=flat-square&logo=googlesheets&logoColor=white" alt="Google Sheets" />
   </p>
 </div>
 
 ---
 
-## ⚡ Overview
+## Overview
 
-**DiemDanhQR** is a zero-server-cost mobile Progressive Web App (PWA) that scans member QR codes via smartphone camera and logs attendance directly into **Google Sheets** in real time through a **Google Apps Script (`doGet`)** webhook backend.
+DiemDanhQR is a Progressive Web App (PWA) with no server of its own. It reads QR codes through the phone camera and logs attendance in Google Sheets by calling a Google Apps Script (`doGet`) webhook.
 
-### Key Engineering Features
-- **Continuous Queue Scanning Mode:** Keeps the camera stream running continuously without blocking on network latency. Uses a `3,000ms` per-ID debounce map (`recentScans`) so operators can scan a line of attendees rapidly while Google Apps Script requests resolve asynchronously in the background.
-- **Automated Google Sheets Schema Management:** The Apps Script endpoint ([`google-apps-script.js`](google-apps-script.js)) automatically locates or creates the `dd-MM-yyyy` date column on the **`Data`** sheet, marks `"x"` on the matching member row, and returns JSON `{ "result": "SUCCESS: <full name>" }` (or `"ERROR: ..."`).
-- **Mobile UX:**
-  - **Multi-Lens Camera Selector:** Enumerates physical camera lenses (including `0.6x` ultra-wide lenses on modern phones for close-range focus).
-  - **Synthesized Web Audio & Voice Greeting:** Generates crisp success/error tones via **Web Audio API** (zero external MP3 assets) and reads the attendee's name aloud via **Web Speech API (`speechSynthesis`)**.
-  - **Installable PWA:** Includes `manifest.json` and `sw.js` Service Worker for home-screen installation on Android & iOS.
+What it does:
+- Keeps the camera running while requests are in flight. A 3,000 ms per-ID debounce map (`recentScans`) lets an operator scan a line of people quickly.
+- Finds or creates the `dd-MM-yyyy` date column on the `Data` sheet, marks `"x"` on the matching member row, and returns JSON `{ "result": "SUCCESS: <full name>" }` (or `"ERROR: ..."`). The script is [`google-apps-script.js`](google-apps-script.js).
+- Lists the phone's camera lenses, including `0.6x` ultra-wide lenses, so you can pick one that focuses up close.
+- Plays success and error tones with the Web Audio API and reads the attendee's name aloud with the Web Speech API (`speechSynthesis`).
+- Installs to the home screen on Android and iOS (`manifest.json` and the `sw.js` service worker).
+
+---
+
+## Setup (Google Sheets and Apps Script)
+
+Requirements: a Google account and a phone browser with camera access.
+
+### 1. Prepare the Google Sheet
+Create a Google Sheet with a tab named `Data` and these header columns in Row 1:
+
+| Column | Purpose |
+| :--- | :--- |
+| A | Member ID (matches the QR code payload, e.g. `GT01`) |
+| B | Title / middle prefix (optional) |
+| C | Full name |
+| D | Notes / reserved |
+| E+ | Attendance date columns (`dd-MM-yyyy`), created by the script when you scan |
+
+### 2. Deploy the Google Apps Script webhook
+1. In your Google Sheet, click **Extensions → Apps Script**.
+2. Paste the contents of [`google-apps-script.js`](google-apps-script.js) and save.
+3. Click **Deploy → New deployment → Web app**:
+   - Execute as: *Me*
+   - Who has access: *Anyone*
+4. Copy the generated Web App URL ending in `/exec`.
+5. Open the PWA ([live demo](https://tthanh2k6.github.io/DiemDanhQR/)), go to **Settings (Cài đặt)**, paste the `/exec` URL and click **Save**.
+
+---
+
+## Run locally
+
+Requires Node.js. There are no npm packages; `server.js` uses Node's built-in `http` module.
+
+```powershell
+git clone https://github.com/Tthanh2k6/DiemDanhQR.git
+cd DiemDanhQR
+node server.js
+```
+
+Open `http://localhost:8080` in your browser (or double-click `Chay_App.bat` on Windows).
+
+---
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -43,56 +88,16 @@ flowchart LR
     GAS -->|"JSON { result }"| PWA
 ```
 
----
-
-## 🛠️ Setup Guide (Google Sheets + Apps Script)
-
-### 1. Prepare the Google Sheet
-Create a Google Sheet with a tab named **`Data`** and the following header columns in Row 1:
-
-| Column | Purpose |
-| :--- | :--- |
-| **A** | **Member ID** (matches QR code payload, e.g., `GT01`) |
-| **B** | Title / Middle Prefix *(optional)* |
-| **C** | **Full Name** |
-| **D** | Notes / Reserved |
-| **E+** | Attendance date columns (`dd-MM-yyyy`) — **automatically created by the script** when scanning |
-
-### 2. Deploy the Google Apps Script Webhook
-1. In your Google Sheet, click **Extensions → Apps Script**.
-2. Paste the contents of [`google-apps-script.js`](google-apps-script.js) and save.
-3. Click **Deploy → New deployment → Web app**:
-   - **Execute as:** *Me*
-   - **Who has access:** *Anyone*
-4. Copy the generated Web App URL ending in `/exec`.
-5. Open the PWA ([Live Demo](https://tthanh2k6.github.io/DiemDanhQR/)) → **Settings (Cài đặt)** → paste the `/exec` URL and click **Save**.
-
----
-
-## 💻 Run Locally
-
-Requires Node.js (uses zero external npm packages; `server.js` runs on Node's built-in `http` module):
-
-```powershell
-git clone https://github.com/Tthanh2k6/DiemDanhQR.git
-cd DiemDanhQR
-node server.js
-```
-
-Open **`http://localhost:8080`** in your browser (or double-click `Chay_App.bat` on Windows).
-
----
-
-## 📂 Repository Structure
+## Repository structure
 
 | File | Role |
 | :--- | :--- |
-| [`index.html`](index.html), [`style.css`](style.css) | Responsive mobile UI with light/dark theme support |
-| [`app.js`](app.js) | Camera controller, 3s debounce queue, Web Audio synthesizer, TTS & webhook client |
-| [`google-apps-script.js`](google-apps-script.js) | Serverless Google Apps Script (`doGet`) backend for Google Sheets |
-| [`manifest.json`](manifest.json), [`sw.js`](sw.js) | PWA manifest and offline Service Worker shell |
-| [`server.js`](server.js) | Zero-dependency local static HTTP development server |
+| [`index.html`](index.html), [`style.css`](style.css) | Responsive mobile UI with light/dark theme |
+| [`app.js`](app.js) | Camera controller, 3s debounce queue, Web Audio tones, speech output and webhook client |
+| [`google-apps-script.js`](google-apps-script.js) | Google Apps Script (`doGet`) backend for Google Sheets |
+| [`manifest.json`](manifest.json), [`sw.js`](sw.js) | PWA manifest and offline service worker shell |
+| [`server.js`](server.js) | Local static HTTP server for development, no dependencies |
 
 ---
 
-**Author:** **Trung Thanh Tran** (*Trần Trung Thành*) · [GitHub `@Tthanh2k6`](https://github.com/Tthanh2k6) · [Upwork Profile](https://www.upwork.com/freelancers/~01ee7c2348cb4b62fe)
+Author: Trung Thanh Tran (Trần Trung Thành) · [GitHub `@Tthanh2k6`](https://github.com/Tthanh2k6) · [Upwork Profile](https://www.upwork.com/freelancers/~01ee7c2348cb4b62fe)
