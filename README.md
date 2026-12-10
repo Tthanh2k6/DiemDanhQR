@@ -4,7 +4,7 @@ A phone web app that scans member QR codes with the camera and marks attendance 
 
 <div align="center">
   <a href="https://tthanh2k6.github.io/DiemDanhQR/">
-    <img src="https://raw.githubusercontent.com/Tthanh2k6/Portfolio/main/public/IMG/project-diemdanhqr.jpg" alt="DiemDanhQR QR check-in app with Google Sheets and Apps Script" width="100%" />
+    <img src="assets/screenshot-mobile.png" alt="The live app on a phone-sized screen: date, camera area and scan mode" width="300" />
   </a>
 
   <br />
