@@ -59,8 +59,13 @@ Create a Google Sheet with a tab named `Data` and these header columns in Row 1:
 3. Click **Deploy → New deployment → Web app**:
    - Execute as: *Me*
    - Who has access: *Anyone*
-4. Copy the generated Web App URL ending in `/exec`.
-5. Open the PWA ([live demo](https://tthanh2k6.github.io/DiemDanhQR/)), go to **Settings (Cài đặt)**, paste the `/exec` URL and click **Save**.
+4. Reload the Sheet. A **Điểm danh** menu appears:
+   - **Tạo bảng mẫu** creates the `Data` tab with its headers.
+   - **Cấp mã cho người chưa có mã** gives an ID (`HS001`, `HS002`, ...) to every name without one.
+   - **Kết nối điện thoại** shows a QR code. Scan it with the phone camera and the app opens already connected.
+   - **In thẻ QR** opens [`the.html`](the.html), which loads the names and prints QR cards on A4.
+
+The link that **Kết nối điện thoại** creates carries a private key (`/exec?key=...`). Without the right key a request can neither mark attendance nor read the names. **Đổi khoá** replaces the key and disconnects every phone. A Sheet that never opened this menu item has no key and accepts requests as before, so open it once.
 
 ---
 
@@ -83,7 +88,7 @@ Open `http://localhost:8080` in your browser (or double-click `Chay_App.bat` on 
 ```mermaid
 flowchart LR
     QR["Smartphone Camera\n(html5-qrcode)"] --> PWA["DiemDanhQR PWA\n(3s Debounce Queue)"]
-    PWA -->|"GET ?scannedId=GT01&selectedDate=YYYY-MM-DD"| GAS["Google Apps Script\n(doGet Webhook)"]
+    PWA -->|"GET ?key=...&scannedId=GT01&selectedDate=YYYY-MM-DD"| GAS["Google Apps Script\n(doGet Webhook)"]
     GAS -->|"Find/Create Date Column\n& Mark 'x'"| Sheet[("Google Sheets\n('Data' Tab)")]
     GAS -->|"JSON { result }"| PWA
 ```
@@ -95,6 +100,8 @@ flowchart LR
 | [`index.html`](index.html), [`style.css`](style.css) | Responsive mobile UI with light/dark theme |
 | [`app.js`](app.js) | Camera controller, 3s debounce queue, Web Audio tones, speech output and webhook client |
 | [`google-apps-script.js`](google-apps-script.js) | Google Apps Script (`doGet`) backend for Google Sheets |
+| [`the.html`](the.html), [`qr.js`](qr.js) | Printable QR cards (A4); QR generator by Kazuhiko Arase, MIT |
+| [`tests/`](tests) | `node --test tests/nhanh.test.mjs` (script against an in-memory sheet), `python tests/app_check.py` (app and cards in a browser) |
 | [`manifest.json`](manifest.json), [`sw.js`](sw.js) | PWA manifest and offline service worker shell |
 | [`server.js`](server.js) | Local static HTTP server for development, no dependencies |
 

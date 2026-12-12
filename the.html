@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>In thẻ điểm danh QR</title>
+<meta name="description" content="Tạo thẻ QR từng người từ danh sách, in giấy A4.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+:root { --ink: #1c1917; --muted: #57534e; --rule: #d6d3d1; --accent: #0f766e; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #faf9f6; color: var(--ink); font: 400 1rem/1.5 "Be Vietnam Pro", system-ui, "Segoe UI", sans-serif; }
+.bar { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem; }
+h1 { margin: 0 0 .4rem; font-size: 1.6rem; line-height: 1.2; }
+p { margin: 0 0 1rem; color: var(--muted); }
+label { display: block; font-weight: 600; margin: 0 0 .35rem; }
+textarea { width: 100%; min-height: 9rem; padding: .7rem .8rem; border: 1px solid var(--rule); border-radius: 8px; font: 400 .95rem/1.5 ui-monospace, Consolas, monospace; background: #fff; }
+.row { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: end; margin-top: 1rem; }
+select, button { min-height: 44px; padding: 0 1rem; border: 1px solid var(--rule); border-radius: 8px; background: #fff; font: inherit; }
+button { font-weight: 600; cursor: pointer; }
+button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid #1f5fbf; outline-offset: 2px; }
+#msg { margin: 1rem 0 0; color: var(--ink); min-height: 1.5em; }
+.sheet { --cols: 3; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 4mm; width: 190mm; max-width: 100%; margin: 0 auto 2rem; }
+.sheet.to { --cols: 2; } .sheet.nho { --cols: 4; }
+.the { border: 1px dashed #a8a29e; border-radius: 3mm; background: #fff; padding: 3mm; text-align: center; break-inside: avoid; overflow: hidden; }
+.the svg { display: block; width: 100%; max-width: 46mm; margin: 0 auto; }
+.sheet.to .the svg { max-width: 62mm; } .sheet.nho .the svg { max-width: 34mm; }
+.the b { display: block; margin-top: 1mm; font-size: 12pt; line-height: 1.2; overflow-wrap: anywhere; }
+.sheet.nho .the b { font-size: 10pt; }
+.the span { display: block; font-size: 9pt; line-height: 1.3; color: #44403c; }
+@media print { .bar { display: none; } body { background: #fff; } .sheet { margin: 0 auto; } @page { size: A4; margin: 10mm; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>In thẻ điểm danh</h1>
+  <p>Mỗi người một thẻ. Danh sách chỉ xử lý trên máy này, không gửi đi đâu.</p>
+  <label for="list">Danh sách: mã, họ tên, lớp (mỗi người một dòng)</label>
+  <textarea id="list" spellcheck="false" placeholder="HS001, Nguyễn Minh Anh, Toán 7&#10;HS002, Trần Gia Bảo, Toán 7"></textarea>
+  <div class="row">
+    <div><label for="size">Cỡ thẻ</label><select id="size"><option value="">Vừa, 3 thẻ một hàng</option><option value="to">Lớn, 2 thẻ một hàng</option><option value="nho">Nhỏ, 4 thẻ một hàng</option></select></div>
+    <button type="button" id="load" hidden>Nạp lại từ Google Sheets</button>
+    <button type="button" class="main" id="print" disabled>In thẻ</button>
+  </div>
+  <p id="msg" role="status">Dán danh sách từ Google Sheets vào ô trên.</p>
+</div>
+<div class="sheet" id="out"></div>
+<script src="qr.js"></script>
+<script>
+(() => {
+  const $ = (i) => document.getElementById(i);
+  const say = (t) => { $('msg').textContent = t; };
+  const link = (() => {
+    let u = '';
+    try { u = decodeURIComponent((/[#&]ket-noi=([^&]+)/.exec(location.hash) || [])[1] || '') || localStorage.getItem('qr_attendance_gas_url') || ''; } catch {}
+    return /^https:\/\/script\.google\.com\/.+\/exec\?key=\w+$/.test(u) ? u : '';
+  })();
+  if (location.hash) history.replaceState(null, '', location.pathname);   // the key does not stay in the address bar
+
+  // Copying cells from Sheets gives tabs; typed lists use commas.
+  const parse = (t) => t.split(/\r?\n/).map(l => l.split(l.includes('\t') ? '\t' : /\s*[,;]\s*/).map(s => s.trim())).filter(r => r[0] && !/^mã$/i.test(r[0]));
+  function draw() {
+    const rows = parse($('list').value), seen = new Set(), dup = new Set(), noName = [];
+    $('out').className = 'sheet ' + $('size').value;
+    $('out').replaceChildren(...rows.map(([id, name, group]) => {
+      if (seen.has(id)) dup.add(id); seen.add(id);
+      if (!name) noName.push(id);
+      const c = document.createElement('div'); c.className = 'the';
+      const q = qrcode(0, 'M');
+      q.addData(unescape(encodeURIComponent(id))); q.make();
+      c.innerHTML = q.createSvgTag({ scalable: true, margin: 2 });
+      const b = document.createElement('b'); b.textContent = name || id;
+      const s = document.createElement('span'); s.textContent = [id, group].filter(Boolean).join(' · ');
+      c.append(b, s);
+      return c;
+    }));
+    $('print').disabled = !rows.length;
+    say(!rows.length ? 'Dán danh sách từ Google Sheets vào ô trên.'
+      : dup.size ? `Mã bị trùng: ${[...dup].join(', ')}. Sửa trong bảng rồi in, nếu không hai người dùng chung một mã.`
+      : noName.length ? `${rows.length} thẻ. Chưa có tên: ${noName.slice(0, 5).join(', ')}.`
+      : `${rows.length} thẻ. Quét thử một thẻ bằng app trước khi in hết.`);
+  }
+  async function load() {
+    say('Đang nạp danh sách');
+    try {
+      const j = await (await fetch(link + '&list=1')).json();
+      if (!j.people) throw new Error(String(j.result || '').replace('ERROR: ', ''));
+      $('list').value = j.people.map(r => r.join('\t')).join('\n');
+      draw();
+      if (!j.people.length) say('Bảng chưa có ai được cấp mã. Bấm "Cấp mã cho người chưa có mã" trong menu Điểm danh.');
+    } catch (e) { say('Chưa nạp được danh sách (' + (e.message || 'lỗi mạng') + '). Dán tay vào ô trên vẫn in được.'); }
+  }
+  $('list').addEventListener('input', draw);
+  $('size').addEventListener('change', draw);
+  $('print').addEventListener('click', () => print());
+  if (link) { $('load').hidden = false; $('load').addEventListener('click', load); load(); }
+})();
+</script>
+</body>
+</html>

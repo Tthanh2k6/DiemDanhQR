@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qr-attendance-cache-v3';
+const CACHE_NAME = 'qr-attendance-cache-v4';
 
 // Các tài nguyên cần tải trước và lưu trữ tạm thời
 const ASSETS_TO_CACHE = [
@@ -6,6 +6,8 @@ const ASSETS_TO_CACHE = [
   'index.html',
   'style.css',
   'app.js',
+  'the.html',
+  'qr.js',
   'manifest.json',
   'favicon.svg',
   'og-preview.svg',

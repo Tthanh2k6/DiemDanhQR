@@ -1,3 +1,21 @@
+// Mã kết nối trong Google Sheet mở app kèm #ket-noi=<link có khoá>: lưu link rồi xoá khỏi thanh địa chỉ
+(() => {
+  const m = /[#&]ket-noi=([^&]+)/.exec(location.hash);
+  if (!m) return;
+  try {
+    const url = decodeURIComponent(m[1]);
+    if (/^https:\/\/script\.google\.com\/.+\/exec(\?key=\w+)?$/.test(url)) localStorage.setItem('qr_attendance_gas_url', url);
+  } catch (e) { /* link hỏng thì giữ kết nối cũ */ }
+  history.replaceState(null, '', location.pathname + location.search);
+})();
+
+// Thêm tham số vào link Web App, giữ nguyên ?key=... nếu có
+function gasLink(base, params) {
+  const u = new URL(base);
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  return u.href;
+}
+
 /**
  * CORE LOGIC - HỆ THỐNG ĐIỂM DANH QR CODE PWA
  * Hỗ trợ Camera Live Stream, Web Audio Synthesizer, Web Speech TTS và Kết nối Google Sheets
@@ -502,7 +520,7 @@ async function checkConnection(url) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
 
-    const testUrl = `${url}?scannedId=TEST_CONN&selectedDate=2026-05-24`;
+    const testUrl = gasLink(url, { scannedId: 'TEST_CONN', selectedDate: '2026-05-24' });
     const response = await fetch(testUrl, { method: 'GET', signal: controller.signal });
     clearTimeout(timeoutId);
 
@@ -510,6 +528,9 @@ async function checkConnection(url) {
       const data = await response.json();
       if (data && data.result && data.result.includes('CONNECTION_OK')) {
         return { status: 'ok', message: "Đã kết nối Google Sheets" };
+      }
+      if (data && /Sai khoá/.test(data.result || '')) {
+        return { status: 'error', message: "Sai khoá, quét lại mã kết nối trong Google Sheet" };
       }
       // GAS cũ chưa có check TEST_CONN → sẽ tạo cột 24/5. Cần redeploy GAS mới!
       return { status: 'error', message: "GAS cũ – hãy cập nhật & Redeploy Apps Script" };
@@ -717,6 +738,16 @@ function onQrCodeError(errorMessage) {
 
 // Chuyển thông báo lỗi từ Apps Script thành tiêu đề ngắn + gợi ý
 function describeError(message) {
+  if (/Sai khoá/i.test(message)) {
+    return {
+      title: 'Sai khoá kết nối',
+      short: 'Quét lại mã kết nối',
+      hint: 'Khoá của bảng đã đổi. Mở Google Sheet, menu Điểm danh, bấm Kết nối điện thoại rồi quét lại mã.'
+    };
+  }
+  if (/đang bận/i.test(message)) {
+    return { title: 'Bảng đang bận', short: 'Quét lại thẻ này', hint: 'Nhiều lượt quét cùng lúc. Quét lại thẻ này.' };
+  }
   if (/Không tìm thấy ID/i.test(message)) {
     return {
       title: 'Không tìm thấy mã',
@@ -756,7 +787,7 @@ async function performAttendance(qrId) {
     updatePendingBadge();
 
     try {
-      const url = `${state.gasUrl}?scannedId=${encodeURIComponent(qrId)}&selectedDate=${encodeURIComponent(selectedDate)}`;
+      const url = gasLink(state.gasUrl, { scannedId: qrId, selectedDate });
       const response = await fetch(url, { method: 'GET' });
 
       if (response.ok) {
@@ -803,7 +834,7 @@ async function performAttendance(qrId) {
     showResultLoading(qrId);
 
     try {
-      const url = `${state.gasUrl}?scannedId=${encodeURIComponent(qrId)}&selectedDate=${encodeURIComponent(selectedDate)}`;
+      const url = gasLink(state.gasUrl, { scannedId: qrId, selectedDate });
       const response = await fetch(url, { method: 'GET' });
 
       if (response.ok) {

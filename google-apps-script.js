@@ -1,122 +1,212 @@
 /**
- * GOOGLE APPS SCRIPT - HỆ THỐNG ĐIỂM DANH QR CODE (PHIÊN BẢN HỖ TRỢ PWA)
- * 
- * HƯỚNG DẪN CÀI ĐẶT:
- * 1. Mở Google Sheet "Bảng điểm danh Giới Trẻ" của bạn.
- * 2. Chọn "Tiện ích mở rộng" (Extensions) -> "Apps Script".
- * 3. Xóa hết code cũ (nếu có) và dán toàn bộ đoạn code dưới đây vào.
- * 4. Nhấp vào nút "Lưu" (biểu tượng ổ đĩa).
- * 5. Nhấp vào nút "Triển khai" (Deploy) ở góc trên bên phải -> "Triển khai mới" (New deployment).
- * 6. Chọn Loại cấu hình là "Ứng dụng khách Web" (Web app).
- * 7. Cấu hình:
- *    - Mô tả: Điểm danh QR PWA API
- *    - Thực thi dưới danh nghĩa: "Tôi" (Chính bạn - Your email)
- *    - Ai có quyền truy cập: "Mọi người" (Anyone - để PWA có thể gọi trực tiếp).
- * 8. Nhấp "Triển khai" (Deploy), cấp quyền truy cập nếu Google yêu cầu.
- * 9. Sao chép "URL ứng dụng khách Web" (Web App URL) và dán vào ô Cấu hình trên App PWA của bạn!
+ * ĐIỂM DANH QR: phần chạy trong Google Sheets (bản 2)
+ *
+ * CÀI LẦN ĐẦU (khoảng 5 phút):
+ * 1. Mở Google Sheet mới, chọn Tiện ích mở rộng > Apps Script, xoá code cũ, dán toàn bộ file này, bấm Lưu.
+ * 2. Bấm Triển khai > Tuỳ chọn triển khai mới > loại "Ứng dụng web".
+ *    Thực thi dưới danh nghĩa: Tôi. Ai có quyền truy cập: Mọi người. Bấm Triển khai và cấp quyền.
+ * 3. Quay lại Google Sheet, tải lại trang. Menu "Điểm danh" hiện ra, bấm lần lượt:
+ *    Tạo bảng mẫu > (nhập tên vào cột C) > Cấp mã cho người chưa có mã > Kết nối điện thoại > In thẻ QR.
+ *
+ * Link ghi dữ liệu có kèm khoá riêng. Ai không có khoá thì không ghi và không xem được danh sách.
+ * Bảng cũ chưa có khoá vẫn chạy như trước cho tới khi bấm "Kết nối điện thoại" lần đầu.
  */
 
+var SHEET_NAME = "Data";
+var FIRST_DATE_COL = 5; // cột E trở đi là các ngày điểm danh
+var APP_URL = "https://tthanh2k6.github.io/DiemDanhQR/";
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu("Điểm danh")
+    .addItem("Tạo bảng mẫu", "taoBangMau")
+    .addItem("Cấp mã cho người chưa có mã", "capMa")
+    .addSeparator()
+    .addItem("Kết nối điện thoại", "ketNoiDienThoai")
+    .addItem("In thẻ QR", "inThe")
+    .addSeparator()
+    .addItem("Đổi khoá (ngắt mọi điện thoại cũ)", "doiKhoa")
+    .addToUi();
+}
+
+// ---------- Cổng cho app trên điện thoại ----------
+
 function doGet(e) {
-  // Kiểm tra nếu có tham số gọi API từ PWA ngoài (scannedId và selectedDate)
-  if (e && e.parameter && e.parameter.scannedId) {
-    var scannedId = e.parameter.scannedId.toString().trim();
-    var selectedDate = e.parameter.selectedDate;
-    
-    // NẾU LÀ KIỂM TRA KẾT NỐI: Phản hồi ngay để tránh gọi processScan gây tạo cột mới trên Sheet
-    if (scannedId === "TEST_CONN") {
-      return ContentService.createTextOutput(JSON.stringify({ result: "SUCCESS: CONNECTION_OK" }))
-        .setMimeType(ContentService.MimeType.JSON);
+  var p = (e && e.parameter) || {};
+  if (p.scannedId || p.list) {
+    var key = layKhoa_();
+    if (key && p.key !== key) return json_({ result: "ERROR: Sai khoá kết nối" });
+    if (p.list) {
+      // Danh sách tên chỉ trả khi bảng đã có khoá
+      if (!key) return json_({ result: "ERROR: Sai khoá kết nối" });
+      return json_({ result: "SUCCESS: LIST", people: danhSach_() });
     }
-    
-    var result = processScan(scannedId, selectedDate);
-    
-    // Trả về JSON để PWA bên ngoài đọc, hỗ trợ CORS hoàn hảo
-    return ContentService.createTextOutput(JSON.stringify({ result: result }))
-      .setMimeType(ContentService.MimeType.JSON);
+    var id = String(p.scannedId).trim();
+    if (id === "TEST_CONN") return json_({ result: "SUCCESS: CONNECTION_OK" });
+    return json_({ result: processScan(id, p.selectedDate) });
   }
-  
-  // Mặc định: Trả về file giao diện Index.html cũ trong Google Sheets nếu truy cập trực tiếp
   try {
-    return HtmlService.createTemplateFromFile('Index')
-      .evaluate()
-      .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0')
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    return HtmlService.createTemplateFromFile("Index").evaluate()
+      .addMetaTag("viewport", "width=device-width, initial-scale=1");
   } catch (err) {
-    // Tránh lỗi nếu file Index.html chưa được tạo trong thư mục Apps Script
-    return HtmlService.createHtmlOutput(
-      "<h3>Google Apps Script Điểm Danh QR đã hoạt động!</h3>" +
-      "<p>Web App API đã sẵn sàng nhận kết nối từ ứng dụng PWA bên ngoài.</p>" +
-      "<p>Hãy sao chép URL ở trình duyệt này hoặc URL Deploy dán vào cài đặt PWA.</p>"
-    );
+    return HtmlService.createHtmlOutput("<p>Điểm danh QR đang chạy. Mở app trên điện thoại để quét.</p>");
   }
 }
 
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
 /**
- * Xử lý quét mã QR điểm danh
- * @param {string} scannedId Mã số được quét từ QR (Ví dụ: GT01)
- * @param {string} selectedDate Chuỗi ngày được chọn (Định dạng: YYYY-MM-DD từ input date)
+ * Đánh dấu "x" cho một mã vào cột của ngày đã chọn.
+ * @param {string} scannedId Mã đọc từ thẻ, ví dụ HS001
+ * @param {string} selectedDate Ngày dạng YYYY-MM-DD
  */
 function processScan(scannedId, selectedDate) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(selectedDate || ""));
+  if (!m) return "ERROR: Ngày điểm danh không hợp lệ";
+  var day = m[3] + "-" + m[2] + "-" + m[1];
+
+  // Quét liên tục gửi nhiều lượt cùng lúc: khoá lại để không tạo hai cột cho cùng một ngày
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return "ERROR: Bảng đang bận, quét lại giúp";
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName("Data");
-    if (!sheet) return "ERROR: Không tìm thấy sheet 'Data'!";
-
+    var sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) return "ERROR: Không tìm thấy sheet '" + SHEET_NAME + "'!";
     var data = sheet.getDataRange().getValues();
-    var headers = data[0];
-    var lastRow = sheet.getLastRow();
-    
-    // 1. Định dạng ngày theo kiểu Việt Nam: dd-mm-yyyy
-    var inputDate = new Date(selectedDate);
-    var inputDateStr = Utilities.formatDate(inputDate, Session.getScriptTimeZone(), "dd-MM-yyyy");
-    
-    // 2. Tìm cột ngày đã có hoặc xác định vị trí cột mới (Bắt đầu từ cột E - index 4 trở đi)
-    var colIndex = -1;
-    for (var i = 4; i < headers.length; i++) { // Bắt đầu từ cột thứ 5 (index 4) là cột điểm danh
-      var headerVal = headers[i];
-      var headerStr = (headerVal instanceof Date) 
-        ? Utilities.formatDate(headerVal, Session.getScriptTimeZone(), "dd-MM-yyyy") 
-        : headerVal.toString().trim();
-      
-      if (headerStr === inputDateStr) {
-        colIndex = i;
-        break;
-      }
-    }
 
-    // Nếu KHÔNG tìm thấy ngày, tạo cột mới ở cuối bảng và định dạng
-    if (colIndex === -1) {
-      colIndex = headers.length;
-      var headerCell = sheet.getRange(1, colIndex + 1);
-      
-      headerCell.setValue(inputDateStr);
-      headerCell.setBackground("#e2e2e2").setFontWeight("bold").setHorizontalAlignment("center");
-      
-      // Kẻ khung cho cả cột
-      var colRange = sheet.getRange(1, colIndex + 1, lastRow, 1);
-      colRange.setBorder(true, true, true, true, true, true, "black", SpreadsheetApp.BorderStyle.SOLID);
-      colRange.setHorizontalAlignment("center");
-
-      // Tự động mở rộng cột để vừa nội dung
-      sheet.autoResizeColumn(colIndex + 1);
-    }
-    
-    // 3. Tìm ID (trong Cột A) và đánh dấu 'x'
+    // Tìm người trước, để mã lạ không tạo ra cột ngày trống
+    var row = -1;
     for (var j = 1; j < data.length; j++) {
-      if (data[j][0].toString().trim() === scannedId.toString().trim()) {
-        sheet.getRange(j + 1, colIndex + 1).setValue("x").setHorizontalAlignment("center");
-        
-        // Trả về đầy đủ Tên Thánh (Cột B - index 1) và Họ Tên (Cột C - index 2) để hiển thị/đọc tiếng Việt
-        var tenThanh = data[j][1] ? data[j][1].toString().trim() : "";
-        var hoTen = data[j][2] ? data[j][2].toString().trim() : "";
-        var fullName = tenThanh ? (tenThanh + " " + hoTen) : hoTen;
-        
-        return "SUCCESS: " + fullName; 
-      }
+      if (String(data[j][0]).trim() === String(scannedId).trim()) { row = j; break; }
     }
-    
-    return "ERROR: Không tìm thấy ID " + scannedId; 
-  } catch (e) {
-    return "ERROR: " + e.toString();
+    if (row < 0) return "ERROR: Không tìm thấy ID " + scannedId;
+
+    var col = -1, head = data[0];
+    for (var i = FIRST_DATE_COL - 1; i < head.length; i++) {
+      var h = Object.prototype.toString.call(head[i]) === "[object Date]"
+        ? Utilities.formatDate(head[i], ss.getSpreadsheetTimeZone(), "dd-MM-yyyy")
+        : String(head[i]).trim();
+      if (h === day) { col = i; break; }
+    }
+    if (col < 0) {
+      col = Math.max(head.length, FIRST_DATE_COL - 1);
+      sheet.getRange(1, col + 1).setNumberFormat("@").setValue(day)
+        .setBackground("#e2e2e2").setFontWeight("bold").setHorizontalAlignment("center");
+      sheet.autoResizeColumn(col + 1);
+    }
+    sheet.getRange(row + 1, col + 1).setValue("x").setHorizontalAlignment("center");
+    SpreadsheetApp.flush();
+    return "SUCCESS: " + ten_(data[row]);
+  } catch (err) {
+    return "ERROR: " + err;
+  } finally {
+    lock.releaseLock();
   }
+}
+
+function ten_(r) {
+  return [r[1], r[2]].map(function (v) { return v ? String(v).trim() : ""; }).filter(String).join(" ");
+}
+
+function danhSach_() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sheet) return [];
+  return sheet.getDataRange().getValues().slice(1)
+    .filter(function (r) { return String(r[0]).trim(); })
+    .map(function (r) { return [String(r[0]).trim(), ten_(r), r[3] ? String(r[3]).trim() : ""]; });
+}
+
+// ---------- Khoá ----------
+
+function layKhoa_() {
+  return PropertiesService.getScriptProperties().getProperty("KEY") || "";
+}
+
+function taoKhoa_() {
+  var k = Utilities.getUuid().replace(/-/g, "").slice(0, 20);
+  PropertiesService.getScriptProperties().setProperty("KEY", k);
+  return k;
+}
+
+function doiKhoa() {
+  var ui = SpreadsheetApp.getUi();
+  if (ui.alert("Đổi khoá?", "Mọi điện thoại đang dùng sẽ ngừng ghi được cho tới khi quét lại mã kết nối.", ui.ButtonSet.OK_CANCEL) !== ui.Button.OK) return;
+  taoKhoa_();
+  ketNoiDienThoai();
+}
+
+/** Link ghi dữ liệu kèm khoá. Hỏi người dùng khi Google không trả về link /exec. */
+function linkGhi_() {
+  var props = PropertiesService.getScriptProperties();
+  var url = props.getProperty("EXEC_URL") || "";
+  if (!url) {
+    try { url = ScriptApp.getService().getUrl() || ""; } catch (err) { url = ""; }
+  }
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
+    var ui = SpreadsheetApp.getUi();
+    var r = ui.prompt("Dán link ứng dụng web", "Vào Apps Script > Triển khai > Quản lý bản triển khai, chép link kết thúc bằng /exec rồi dán vào đây.", ui.ButtonSet.OK_CANCEL);
+    if (r.getSelectedButton() !== ui.Button.OK) return "";
+    url = r.getResponseText().trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { ui.alert("Link chưa đúng, link phải kết thúc bằng /exec."); return ""; }
+  }
+  props.setProperty("EXEC_URL", url);
+  return url + "?key=" + (layKhoa_() || taoKhoa_());
+}
+
+// ---------- Các mục trong menu ----------
+
+function taoBangMau() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss.getSheetByName(SHEET_NAME)) { SpreadsheetApp.getUi().alert("Đã có sheet \"" + SHEET_NAME + "\", em giữ nguyên."); return; }
+  var sheet = ss.insertSheet(SHEET_NAME, 0);
+  sheet.getRange("A:A").setNumberFormat("@");
+  sheet.getRange(1, 1, 1, 4).setValues([["Mã", "Danh xưng (không bắt buộc)", "Họ tên", "Lớp hoặc nhóm"]])
+    .setFontWeight("bold").setBackground("#e2e2e2");
+  sheet.setFrozenRows(1);
+  sheet.setFrozenColumns(3);
+  sheet.setColumnWidth(3, 200);
+}
+
+function capMa() {
+  var ui = SpreadsheetApp.getUi();
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
+  if (!sheet) { ui.alert("Chưa có sheet \"" + SHEET_NAME + "\". Bấm Tạo bảng mẫu trước."); return; }
+  var data = sheet.getDataRange().getValues(), used = {}, seen = {}, dup = [], max = 0, n = 0;
+  data.slice(1).forEach(function (r) {
+    var id = String(r[0]).trim(), m = /^HS(\d+)$/.exec(id);
+    if (!id) return;
+    if (seen[id]) dup.push(id);
+    seen[id] = used[id] = true;
+    if (m) max = Math.max(max, Number(m[1]));
+  });
+  for (var j = 1; j < data.length; j++) {
+    if (String(data[j][0]).trim() || !String(data[j][2]).trim()) continue;
+    max++;
+    sheet.getRange(j + 1, 1).setNumberFormat("@").setValue("HS" + ("00" + max).slice(-Math.max(3, String(max).length)));
+    n++;
+  }
+  ui.alert("Đã cấp mã cho " + n + " người." + (dup.length ? "\n\nCó mã bị trùng, cần sửa tay: " + dup.join(", ") : ""));
+}
+
+function ketNoiDienThoai() {
+  var link = linkGhi_();
+  if (!link) return;
+  moHop_("Kết nối điện thoại", APP_URL + "#ket-noi=" + encodeURIComponent(link),
+    "Dùng camera điện thoại quét mã này. App mở ra và tự kết nối với bảng. Chỉ đưa mã cho người phụ trách điểm danh, vì ai có mã là ghi được vào bảng.", "Mở app trên máy này");
+}
+
+function inThe() {
+  var link = linkGhi_();
+  if (!link) return;
+  moHop_("In thẻ QR", APP_URL + "the.html#ket-noi=" + encodeURIComponent(link),
+    "Bấm nút để mở trang in. Danh sách tên tự nạp từ bảng này.", "Mở trang in thẻ", true);
+}
+
+function moHop_(title, url, note, button, noQr) {
+  var html = '<style>body{font:15px/1.5 Arial,sans-serif;margin:0;text-align:center;color:#141b18}svg{width:260px;height:260px}a{display:inline-block;margin-top:8px;padding:10px 18px;border-radius:6px;background:#141b18;color:#fff;text-decoration:none}</style>'
+    + (noQr ? "" : '<div id="q"></div><script src="' + APP_URL + 'qr.js"></script>')
+    + "<p>" + note + '</p><a target="_blank" rel="noopener" href="' + url + '">' + button + "</a>"
+    + (noQr ? "" : "<script>var q=qrcode(0,'L');q.addData(" + JSON.stringify(url) + ");q.make();document.getElementById('q').innerHTML=q.createSvgTag({scalable:true,margin:2})</script>");
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(420).setHeight(noQr ? 170 : 460), title);
 }
