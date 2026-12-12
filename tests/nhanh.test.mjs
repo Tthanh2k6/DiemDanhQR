@@ -6,31 +6,31 @@ import vm from 'node:vm';
 
 const CODE = readFileSync(new URL('../google-apps-script.js', import.meta.url), 'utf8');
 
-function load({ rows, key = '', exec = 'https://script.google.com/macros/s/AB/exec', noSheet = false, locked = false } = {}) {
+function load({ rows, key = '', link = 'https://script.google.com/macros/s/AB/exec', pasted = '', noSheet = false, locked = false } = {}) {
   const data = rows ?? [['Mã', 'Danh xưng', 'Họ tên', 'Lớp'], ['HS001', '', 'Nguyễn Minh Anh', 'Toán 7'], ['HS002', 'Anh', 'Trần Gia Bảo', '']];
-  const props = key ? { KEY: key } : {};
-  const alerts = [], dialogs = [];
+  const props = { ...(key && { KEY: key }), ...(link && { LINK: link }) };
+  const alerts = [], dialogs = [], log = [];
   const range = (r, c) => {
     const o = {};
     for (const f of ['setNumberFormat', 'setBackground', 'setFontWeight', 'setHorizontalAlignment']) o[f] = () => o;
-    o.setValue = (v) => { while (data.length < r) data.push([]); data[r - 1][c - 1] = v; const w = Math.max(...data.map(x => x.length)); data.forEach(x => { for (let i = 0; i < w; i++) x[i] ??= ''; }); return o; };
+    o.setValue = (v) => { log.push('write'); while (data.length < r) data.push([]); data[r - 1][c - 1] = v; const w = Math.max(...data.map(x => x.length)); data.forEach(x => { for (let i = 0; i < w; i++) x[i] ??= ''; }); return o; };
     return o;
   };
   const sheet = { getDataRange: () => ({ getValues: () => data.map(r => [...r]) }), getRange: range, autoResizeColumn() {} };
   const ss = { getSheetByName: () => (noSheet ? null : sheet), getSpreadsheetTimeZone: () => 'America/New_York' };
-  const ui = { alert: (...a) => { alerts.push(a); return 'OK'; }, ButtonSet: {}, Button: { OK: 'OK' }, showModalDialog: (h, t) => dialogs.push([t, h.html]) };
+  const ui = { alert: (...a) => { log.push('alert'); alerts.push(a); return 'OK'; }, prompt: () => { log.push('prompt'); return { getSelectedButton: () => 'OK', getResponseText: () => pasted }; }, ButtonSet: {}, Button: { OK: 'OK' }, showModalDialog: (h, t) => dialogs.push([t, h.html]) };
   const out = (s) => ({ text: s, setMimeType() { return this; } });
   const g = vm.createContext({
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => ui, flush() {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, getUi: () => ui, flush() { log.push('flush'); } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => !locked, releaseLock() {} }) },
     ContentService: { createTextOutput: out, MimeType: { JSON: 'json' } },
     HtmlService: { createTemplateFromFile() { throw new Error('no file'); }, createHtmlOutput: (html) => ({ html, setWidth() { return this; }, setHeight() { return this; } }) },
-    ScriptApp: { getService: () => ({ getUrl: () => exec }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/WRONG404/exec' }) },
     Utilities: { getUuid: () => '0123abcd-0123-abcd-0123-abcd01234567', formatDate: (d, tz) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(d).map(x => [x.type, x.value])); return `${p.day}-${p.month}-${p.year}`; } },
   });
   vm.runInContext(CODE, g);
-  return { data, props, alerts, dialogs, g, get: (parameter) => { const r = g.doGet({ parameter }); return r.text ? JSON.parse(r.text) : r; } };
+  return { data, props, alerts, dialogs, log, g, get: (parameter) => { const r = g.doGet({ parameter }); return r.text ? JSON.parse(r.text) : r; } };
 }
 
 test('a scan marks x under the chosen day and returns the name', () => {
@@ -105,4 +105,37 @@ test('the phone setup code carries the link with a fresh key', () => {
   s.g.ketNoiDienThoai();
   assert.match(s.props.KEY, /^[0-9a-f]{20}$/);
   assert.ok(s.dialogs[0][1].includes('#ket-noi=' + encodeURIComponent('https://script.google.com/macros/s/AB/exec?key=' + s.props.KEY)));
+});
+
+test('codes are written to the sheet before the message box waits for OK', () => {
+  // Seen on a real Google Sheet: the box said "done" while column A was still empty
+  const s = load({ rows: [['Mã', '', 'Họ tên', ''], ['', '', 'An', ''], ['', '', 'Bình', '']] });
+  s.g.capMa();
+  assert.deepEqual(s.log, ['write', 'write', 'flush', 'alert']);
+});
+
+test('a name pasted over the header row is reported instead of skipped', () => {
+  const s = load({ rows: [['Mã', '', 'Nguyễn Minh Anh', 'Toán 7'], ['', '', 'Trần Gia Bảo', 'Toán 7']] });
+  s.g.capMa();
+  assert.match(s.alerts[0][0], /C1[\s\S]*Nguyễn Minh Anh/);
+  assert.equal(s.data[1][0], '');
+});
+
+test('the pasted link is used and remembered, never the one Google reports', () => {
+  // On a real Sheet getService().getUrl() returned another deployment that answers 404
+  const s = load({ link: '', pasted: ' https://script.google.com/macros/s/GOOD/exec ' });
+  s.g.ketNoiDienThoai(); s.g.inThe();
+  assert.deepEqual(s.log, ['prompt']);
+  for (const [, html] of s.dialogs) { assert.ok(html.includes('GOOD')); assert.ok(!html.includes('WRONG404')); assert.ok(html.includes('&scannedId=TEST_CONN')); }
+});
+
+test('a wrong link is refused and can be entered again', () => {
+  for (const pasted of ['', 'https://script.google.com/macros/s/AB/dev', 'https://evil.example/exec', 'https://script.google.com/macros/s/A"B /exec']) {
+    const s = load({ link: '', pasted });
+    s.g.ketNoiDienThoai();
+    assert.equal(s.dialogs.length, 0); assert.equal(s.props.LINK, undefined);
+  }
+  const s = load({ link: 'https://script.google.com/macros/s/OLD/exec', pasted: 'https://script.google.com/macros/s/NEW/exec' });
+  s.g.nhapLaiLink();
+  assert.ok(s.dialogs[0][1].includes('NEW'));
 });

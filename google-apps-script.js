@@ -3,13 +3,19 @@
  *
  * CÀI LẦN ĐẦU (khoảng 5 phút):
  * 1. Mở Google Sheet mới, chọn Tiện ích mở rộng > Apps Script, xoá code cũ, dán toàn bộ file này, bấm Lưu.
- * 2. Bấm Triển khai > Tuỳ chọn triển khai mới > loại "Ứng dụng web".
- *    Thực thi dưới danh nghĩa: Tôi. Ai có quyền truy cập: Mọi người. Bấm Triển khai và cấp quyền.
+ * 2. Bấm Triển khai > Tuỳ chọn triển khai mới > bấm bánh răng cạnh "Chọn loại" > "Ứng dụng web".
+ *    Thực thi bằng tên: Tôi. Người có quyền truy cập: "Bất kỳ ai" (không chọn "Bất cứ ai có Tài khoản Google").
+ *    Bấm Triển khai > Uỷ quyền truy cập. Google báo app chưa xác minh vì đây là script riêng của anh/chị:
+ *    bấm dòng "Đi tới ... (không an toàn)", tích "Chọn tất cả" rồi bấm Tiếp tục.
+ *    Triển khai xong hiện ra "Ứng dụng web, URL": bấm Sao chép để lát dán vào bước 3.
  * 3. Quay lại Google Sheet, tải lại trang. Menu "Điểm danh" hiện ra, bấm lần lượt:
- *    Tạo bảng mẫu > (nhập tên vào cột C) > Cấp mã cho người chưa có mã > Kết nối điện thoại > In thẻ QR.
+ *    Tạo bảng mẫu > (nhập tên vào cột C) > Cấp mã cho người chưa có mã > Kết nối điện thoại (dán link vừa chép) > In thẻ QR.
  *
  * Link ghi dữ liệu có kèm khoá riêng. Ai không có khoá thì không ghi và không xem được danh sách.
  * Bảng cũ chưa có khoá vẫn chạy như trước cho tới khi bấm "Kết nối điện thoại" lần đầu.
+ *
+ * Dòng dưới để Google chỉ xin quyền trên đúng bảng này, không phải mọi bảng trong tài khoản.
+ * @OnlyCurrentDoc
  */
 
 var SHEET_NAME = "Data";
@@ -24,6 +30,7 @@ function onOpen() {
     .addItem("Kết nối điện thoại", "ketNoiDienThoai")
     .addItem("In thẻ QR", "inThe")
     .addSeparator()
+    .addItem("Nhập lại link triển khai", "nhapLaiLink")
     .addItem("Đổi khoá (ngắt mọi điện thoại cũ)", "doiKhoa")
     .addToUi();
 }
@@ -136,22 +143,27 @@ function doiKhoa() {
   ketNoiDienThoai();
 }
 
-/** Link ghi dữ liệu kèm khoá. Hỏi người dùng khi Google không trả về link /exec. */
+/**
+ * Link ghi dữ liệu kèm khoá. Người dùng dán link một lần rồi bảng nhớ luôn.
+ * Không lấy từ ScriptApp.getService().getUrl(): gọi từ menu nó trả về link của bản khác, mở ra báo 404.
+ */
 function linkGhi_() {
   var props = PropertiesService.getScriptProperties();
-  var url = props.getProperty("EXEC_URL") || "";
+  var url = props.getProperty("LINK") || "";
   if (!url) {
-    try { url = ScriptApp.getService().getUrl() || ""; } catch (err) { url = ""; }
-  }
-  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
     var ui = SpreadsheetApp.getUi();
-    var r = ui.prompt("Dán link ứng dụng web", "Vào Apps Script > Triển khai > Quản lý bản triển khai, chép link kết thúc bằng /exec rồi dán vào đây.", ui.ButtonSet.OK_CANCEL);
+    var r = ui.prompt("Dán link ứng dụng web", "Link hiện ra lúc triển khai xong, kết thúc bằng /exec. Xem lại ở Apps Script > Triển khai > Quản lý tùy chọn triển khai.", ui.ButtonSet.OK_CANCEL);
     if (r.getSelectedButton() !== ui.Button.OK) return "";
     url = r.getResponseText().trim();
-    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { ui.alert("Link chưa đúng, link phải kết thúc bằng /exec."); return ""; }
+    if (!/^https:\/\/script\.google\.com\/\S+\/exec$/.test(url)) { ui.alert("Link chưa đúng, link phải bắt đầu bằng https://script.google.com và kết thúc bằng /exec."); return ""; }
+    props.setProperty("LINK", url);
   }
-  props.setProperty("EXEC_URL", url);
   return url + "?key=" + (layKhoa_() || taoKhoa_());
+}
+
+function nhapLaiLink() {
+  PropertiesService.getScriptProperties().setProperty("LINK", "");
+  ketNoiDienThoai();
 }
 
 // ---------- Các mục trong menu ----------
@@ -165,7 +177,10 @@ function taoBangMau() {
     .setFontWeight("bold").setBackground("#e2e2e2");
   sheet.setFrozenRows(1);
   sheet.setFrozenColumns(3);
+  sheet.setColumnWidth(2, 190);
   sheet.setColumnWidth(3, 200);
+  sheet.setColumnWidth(4, 130);
+  sheet.getRange("C2").activate(); // để dán danh sách tên là vào đúng chỗ
 }
 
 function capMa() {
@@ -173,6 +188,11 @@ function capMa() {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET_NAME);
   if (!sheet) { ui.alert("Chưa có sheet \"" + SHEET_NAME + "\". Bấm Tạo bảng mẫu trước."); return; }
   var data = sheet.getDataRange().getValues(), used = {}, seen = {}, dup = [], max = 0, n = 0;
+  // Dán nhầm vào dòng 1 thì tên đầu tiên đè lên tiêu đề và bị bỏ sót
+  if (!/tên|name/i.test(String(data[0][2]))) {
+    ui.alert("Ô C1 phải là tiêu đề \"Họ tên\", hiện đang là \"" + data[0][2] + "\". Sửa lại dòng 1, để tên bắt đầu từ dòng 2, rồi bấm lại giúp em.");
+    return;
+  }
   data.slice(1).forEach(function (r) {
     var id = String(r[0]).trim(), m = /^HS(\d+)$/.exec(id);
     if (!id) return;
@@ -186,27 +206,33 @@ function capMa() {
     sheet.getRange(j + 1, 1).setNumberFormat("@").setValue("HS" + ("00" + max).slice(-Math.max(3, String(max).length)));
     n++;
   }
+  SpreadsheetApp.flush(); // ghi xong mới báo, không thì cột Mã còn trống suốt lúc hộp báo đang mở
   ui.alert("Đã cấp mã cho " + n + " người." + (dup.length ? "\n\nCó mã bị trùng, cần sửa tay: " + dup.join(", ") : ""));
 }
 
 function ketNoiDienThoai() {
   var link = linkGhi_();
   if (!link) return;
-  moHop_("Kết nối điện thoại", APP_URL + "#ket-noi=" + encodeURIComponent(link),
+  moHop_("Kết nối điện thoại", link, APP_URL + "#ket-noi=" + encodeURIComponent(link),
     "Dùng camera điện thoại quét mã này. App mở ra và tự kết nối với bảng. Chỉ đưa mã cho người phụ trách điểm danh, vì ai có mã là ghi được vào bảng.", "Mở app trên máy này");
 }
 
 function inThe() {
   var link = linkGhi_();
   if (!link) return;
-  moHop_("In thẻ QR", APP_URL + "the.html#ket-noi=" + encodeURIComponent(link),
+  moHop_("In thẻ QR", link, APP_URL + "the.html#ket-noi=" + encodeURIComponent(link),
     "Bấm nút để mở trang in. Danh sách tên tự nạp từ bảng này.", "Mở trang in thẻ", true);
 }
 
-function moHop_(title, url, note, button, noQr) {
+/** Hộp thoại tự gọi thử link trước, link chạy mới đưa mã và nút bấm ra. */
+function moHop_(title, link, url, note, button, noQr) {
   var html = '<style>body{font:15px/1.5 Arial,sans-serif;margin:0;text-align:center;color:#141b18}svg{width:260px;height:260px}a{display:inline-block;margin-top:8px;padding:10px 18px;border-radius:6px;background:#141b18;color:#fff;text-decoration:none}</style>'
+    + '<p id="cho">Đang thử kết nối...</p><div id="ok" hidden>'
     + (noQr ? "" : '<div id="q"></div><script src="' + APP_URL + 'qr.js"></script>')
-    + "<p>" + note + '</p><a target="_blank" rel="noopener" href="' + url + '">' + button + "</a>"
-    + (noQr ? "" : "<script>var q=qrcode(0,'L');q.addData(" + JSON.stringify(url) + ");q.make();document.getElementById('q').innerHTML=q.createSvgTag({scalable:true,margin:2})</script>");
+    + "<p>" + note + '</p><a target="_blank" rel="noopener" href="' + url + '">' + button + "</a></div>"
+    + "<script>"
+    + (noQr ? "" : "var q=qrcode(0,'L');q.addData(" + JSON.stringify(url) + ");q.make();document.getElementById('q').innerHTML=q.createSvgTag({scalable:true,margin:2});")
+    + "var c=document.getElementById('cho');fetch(" + JSON.stringify(link + "&scannedId=TEST_CONN") + ").then(function(r){return r.json()}).then(function(o){if(!/^SUCCESS/.test(o.result))throw 0;c.hidden=true;document.getElementById('ok').hidden=false})"
+    + ".catch(function(){c.textContent='Link triển khai chưa chạy được. Kiểm lại: người có quyền truy cập phải là \"Bất kỳ ai\". Sau đó vào menu Điểm danh, bấm \"Nhập lại link triển khai\" và dán link kết thúc bằng /exec.'})</script>";
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(420).setHeight(noQr ? 170 : 460), title);
 }

@@ -56,16 +56,18 @@ Create a Google Sheet with a tab named `Data` and these header columns in Row 1:
 ### 2. Deploy the Google Apps Script webhook
 1. In your Google Sheet, click **Extensions → Apps Script**.
 2. Paste the contents of [`google-apps-script.js`](google-apps-script.js) and save.
-3. Click **Deploy → New deployment → Web app**:
+3. Click **Deploy → New deployment**, then the gear next to *Select type* → **Web app**:
    - Execute as: *Me*
-   - Who has access: *Anyone*
-4. Reload the Sheet. A **Điểm danh** menu appears:
+   - Who has access: *Anyone* (not *Anyone with Google account*)
+4. Click **Deploy → Authorize access**. Google warns that the app is unverified because the script is your own: choose **Go to ... (unsafe)**, tick **Select all**, then **Continue**. The script only asks for this one spreadsheet.
+5. Copy the **Web app URL** that ends in `/exec`.
+6. Reload the Sheet. A **Điểm danh** menu appears:
    - **Tạo bảng mẫu** creates the `Data` tab with its headers.
    - **Cấp mã cho người chưa có mã** gives an ID (`HS001`, `HS002`, ...) to every name without one.
-   - **Kết nối điện thoại** shows a QR code. Scan it with the phone camera and the app opens already connected.
+   - **Kết nối điện thoại** asks for the URL from step 5 the first time, tests it, then shows a QR code. Scan it with the phone camera and the app opens already connected.
    - **In thẻ QR** opens [`the.html`](the.html), which loads the names and prints QR cards on A4.
 
-The link that **Kết nối điện thoại** creates carries a private key (`/exec?key=...`). Without the right key a request can neither mark attendance nor read the names. **Đổi khoá** replaces the key and disconnects every phone. A Sheet that never opened this menu item has no key and accepts requests as before, so open it once.
+The link that **Kết nối điện thoại** creates carries a private key (`/exec?key=...`). Without the right key a request can neither mark attendance nor read the names. **Nhập lại link triển khai** replaces a wrong URL. **Đổi khoá** replaces the key and disconnects every phone. A Sheet that never opened this menu item has no key and accepts requests as before, so open it once.
 
 ---
 
