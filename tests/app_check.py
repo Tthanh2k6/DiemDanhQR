@@ -9,7 +9,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=str(ROOT), **k)
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Q); threading.Thread(target=srv.serve_forever, daemon=True).start()
-B = f'http://localhost:{srv.server_port}/'
+B = sys.argv[1] if len(sys.argv) > 1 else f'http://localhost:{srv.server_port}/'
 KEY = 'k' * 20; EXEC = 'https://script.google.com/macros/s/AB/exec?key=' + KEY
 PEOPLE = [['HS001', 'Nguyễn Minh Anh', 'Toán 7'], ['HS002', 'Trần Gia Bảo', 'Toán 7'], ['HS003', '<i>Lê</i> Linh', '']] + [[f'HS{i:03}', f'Học sinh số {i}', 'Toán 7'] for i in range(4, 25)]
 bad = []; asked = []
